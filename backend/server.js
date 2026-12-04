@@ -26,12 +26,21 @@ app.get("/api/health", async (req, res) => {
       ia: process.env.OLLAMA_MODEL ||
         "qwen3-vl:4b"
     });
-  } catch {
-    res.status(500).json({
-      status: "error",
-      base_datos: "sin conexión"
-    });
-  }
+  } catch (error) {
+
+  console.error(
+    "ERROR DE CONEXION CON SUPABASE:",
+    error.code,
+    error.message
+  );
+
+  res.status(500).json({
+    status: "error",
+    sistema: "ReFind",
+    base_datos: "sin conexión"
+  });
+
+}
 });
 
 // Rutas anteriores
