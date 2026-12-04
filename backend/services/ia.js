@@ -54,7 +54,12 @@ async function preguntarIA(instruccion, imagenes = []) {
       {
         method: "POST",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+        ...(process.env.OLLAMA_PROXY_TOKEN
+          ? {
+              Authorization: `Bearer ${process.env.OLLAMA_PROXY_TOKEN}`
+            }
+          : {})
         },
         signal: AbortSignal.timeout(180000),
         body: JSON.stringify({
