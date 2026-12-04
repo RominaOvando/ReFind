@@ -1765,6 +1765,26 @@ export default function App() {
               onSubmit={enviarBusqueda}
             >
 
+              {/* FOTOGRAFÍA DE REFERENCIA AL PRINCIPIO */}
+
+              <Campo nombre="Fotografía de referencia">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={fotoCambiada}
+                />
+              </Campo>
+
+              {preview && (
+                <img
+                  className="rf-final-preview"
+                  src={preview}
+                  alt="Fotografía de referencia"
+                />
+              )}
+
+              {/* NOMBRE GENERAL Y CATEGORÍA */}
+
               <div className="rf-final-grid">
 
                 <Campo nombre="Nombre general" obligatorio>
@@ -1778,8 +1798,7 @@ export default function App() {
                       setBusqueda(v => ({
                         ...v,
                         titulo: e.target.value,
-                        categoria:
-                          categoriaAutomatica(e.target.value)
+                        categoria: categoriaAutomatica(e.target.value)
                       }))
                     }
                   />
@@ -1803,6 +1822,8 @@ export default function App() {
 
               </div>
 
+              {/* DESCRIPCIÓN */}
+
               <Campo nombre="Descripción de propiedad" obligatorio>
                 <textarea
                   required
@@ -1819,6 +1840,8 @@ export default function App() {
                   }
                 />
               </Campo>
+
+              {/* CARACTERÍSTICAS */}
 
               <div className="rf-final-grid">
 
@@ -1890,21 +1913,7 @@ export default function App() {
 
               </div>
 
-              <Campo nombre="Fotografía de referencia">
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={fotoCambiada}
-                />
-              </Campo>
-
-              {preview && (
-                <img
-                  className="rf-final-preview"
-                  src={preview}
-                  alt="Fotografía de referencia"
-                />
-              )}
+              {/* INTELIGENCIA ARTIFICIAL */}
 
               <div className="rf-final-ai">
                 <span>
@@ -1923,6 +1932,8 @@ export default function App() {
                 </button>
               </div>
 
+              {/* BUSCAR COINCIDENCIAS */}
+
               <button
                 className="rf-primary rf-inline"
                 disabled={ocupado}
@@ -1933,7 +1944,6 @@ export default function App() {
             </form>
           </div>
         )}
-
         {/* ===================================
             SOLICITUDES E IA
         =================================== */}
