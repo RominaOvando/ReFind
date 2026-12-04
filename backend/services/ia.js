@@ -81,9 +81,23 @@ async function preguntarIA(instruccion, imagenes = []) {
   }
 
   if (!respuesta.ok) {
-    throw new Error(
-      "Ollama no pudo completar el análisis"
+
+    console.error("OLLAMA HTTP:", respuesta.status);
+
+    console.error(
+      "TOKEN CONFIGURADO:",
+      Boolean(process.env.OLLAMA_PROXY_TOKEN)
     );
+
+    console.error(
+      "OLLAMA URL:",
+      URL_OLLAMA
+    );
+
+    throw new Error(
+      "Error de Ollama: HTTP " + respuesta.status
+    );
+
   }
 
   const datos = await respuesta.json();
