@@ -11,9 +11,9 @@ var pool = new Pool({
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
-  ssl: process.env.DB_SSL === "true" ? {
-    rejectUnauthorized: true
-  } : false,
+  ssl: {
+    rejectUnauthorized: false
+  },
   max: 5,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 15000
@@ -22,7 +22,7 @@ pool.on("connect", function () {
   console.log("PostgreSQL conectado correctamente");
 });
 pool.on("error", function (error) {
-  console.error("Error de PostgreSQL:", error.message);
+  console.error("Error de PostgreSQL:", error.code, error.message);
 });
 module.exports = pool;
 //# sourceMappingURL=db.dev.js.map

@@ -1,5 +1,13 @@
 "use strict";
 
+function _toConsumableArray(arr) { return _arrayWithoutHoles(arr) || _iterableToArray(arr) || _nonIterableSpread(); }
+
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance"); }
+
+function _iterableToArray(iter) { if (Symbol.iterator in Object(iter) || Object.prototype.toString.call(iter) === "[object Arguments]") return Array.from(iter); }
+
+function _arrayWithoutHoles(arr) { if (Array.isArray(arr)) { for (var i = 0, arr2 = new Array(arr.length); i < arr.length; i++) { arr2[i] = arr[i]; } return arr2; } }
+
 require("dotenv").config();
 
 var express = require("express");
@@ -8,13 +16,42 @@ var cors = require("cors");
 
 var pool = require("./db");
 
-var app = express();
+var app = express(); // ======================================
+// CONFIGURACION CORS
+// ======================================
+
+var origenesPermitidos = ["http://localhost:5173"].concat(_toConsumableArray((process.env.FRONTEND_URL || "").split(",").map(function (url) {
+  return url.trim().replace(/\/$/, "");
+}).filter(Boolean)));
 app.use(cors({
-  origin: process.env.FRONTEND_URL || "http://localhost:5173"
-}));
+  origin: function origin(_origin, callback) {
+    // Permitir solicitudes sin origen, como herramientas
+    if (!_origin) {
+      return callback(null, true);
+    }
+
+    var origen = _origin.replace(/\/$/, "");
+
+    if (origenesPermitidos.includes(origen)) {
+      return callback(null, true);
+    }
+
+    console.error("Origen bloqueado por CORS:", _origin);
+    return callback(new Error("Origen no autorizado por CORS"));
+  },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  optionsSuccessStatus: 204
+})); // ======================================
+// MIDDLEWARE
+// ======================================
+
 app.use(express.json({
   limit: "100kb"
-}));
+})); // ======================================
+// COMPROBAR ESTADO DEL SISTEMA
+// ======================================
+
 app.get("/api/health", function _callee(req, res) {
   return regeneratorRuntime.async(function _callee$(_context) {
     while (1) {
@@ -30,26 +67,30 @@ app.get("/api/health", function _callee(req, res) {
             sistema: "ReFind",
             sprint: 4,
             base_datos: "conectada",
-            ia: process.env.OLLAMA_MODEL || "qwen3-vl:4b"
+            ia: process.env.OLLAMA_MODEL || "qwen3-vl:4b-instruct"
           });
-          _context.next = 9;
+          _context.next = 10;
           break;
 
         case 6:
           _context.prev = 6;
           _context.t0 = _context["catch"](0);
+          console.error("ERROR DE CONEXION CON SUPABASE:", _context.t0.code, _context.t0.message);
           res.status(500).json({
             status: "error",
+            sistema: "ReFind",
             base_datos: "sin conexión"
           });
 
-        case 9:
+        case 10:
         case "end":
           return _context.stop();
       }
     }
   }, null, null, [[0, 6]]);
-}); // Rutas anteriores
+}); // ======================================
+// RUTAS DE REFIND
+// ======================================
 
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/users", require("./routes/users"));
@@ -57,12 +98,21 @@ app.use("/api/objetos", require("./routes/objetos"));
 app.use("/api/solicitudes", require("./routes/solicitudes"));
 app.use("/api/admin", require("./routes/admin"));
 app.use("/api/ia", require("./routes/ia"));
-app.use("/api/imagenes", require("./routes/imagenes")); // Nueva búsqueda general: no requiere
-// seleccionar un objeto específico.
+app.use("/api/imagenes", require("./routes/imagenes"));
+app.use("/api/busquedas", require("./routes/busquedas")); // ======================================
+// RUTA NO ENCONTRADA
+// ======================================
 
-app.use("/api/busquedas", require("./routes/busquedas"));
+app.use(function (req, res) {
+  res.status(404).json({
+    mensaje: "Ruta no encontrada"
+  });
+}); // ======================================
+// MANEJO DE ERRORES
+// ======================================
+
 app.use(function (error, req, res, next) {
-  console.error(error);
+  console.error("ERROR DEL SERVIDOR:", error.message);
 
   if (error.code === "LIMIT_FILE_SIZE") {
     return res.status(413).json({
@@ -70,17 +120,27 @@ app.use(function (error, req, res, next) {
     });
   }
 
-  res.status(400).json({
-    mensaje: error.message || "Error al procesar la solicitud"
+  if (error.message === "Origen no autorizado por CORS") {
+    return res.status(403).json({
+      mensaje: "Origen no autorizado"
+    });
+  }
+
+  res.status(500).json({
+    mensaje: "Error interno del servidor"
   });
-});
+}); // ======================================
+// INICIAR SERVIDOR
+// ======================================
+
 var PORT = process.env.PORT || 3000;
 app.listen(PORT, function () {
   console.log("================================");
   console.log("       REFIND - SPRINT FINAL");
   console.log("================================");
-  console.log("API: http://localhost:".concat(PORT, "/api"));
+  console.log("API: puerto ".concat(PORT));
   console.log("Búsqueda automática: activada");
-  console.log("IA: ".concat(process.env.OLLAMA_MODEL || "qwen3-vl:4b"));
+  console.log("IA: ".concat(process.env.OLLAMA_MODEL || "qwen3-vl:4b-instruct"));
+  console.log("Orígenes autorizados:", origenesPermitidos);
 });
 //# sourceMappingURL=server.dev.js.map
