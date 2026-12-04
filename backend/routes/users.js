@@ -1,217 +1,93 @@
+
 const express = require("express");
+const pool = require("../db");
+const verificarToken = require("../middleware/auth");
 
-const pool =
-  require("../db");
+const router = express.Router();
 
-const verificarToken =
-  require("../middleware/auth");
+const DOMINIO = /^[^\s@]+@universidad\.edu$/i;
 
+router.use(verificarToken);
 
-const router =
-  express.Router();
+// CONSULTAR MI PERFIL
+router.get("/me", async (req, res) => {
+  try {
+    const r = await pool.query(
+      `SELECT id_usuario,nombre,correo,rol
+       FROM usuarios WHERE id_usuario=$1`,
+      [req.usuario.id_usuario]
+    );
 
-
-/*
-========================================
-CONSULTAR PERFIL
-GET /api/users/me
-========================================
-*/
-
-router.get(
-  "/me",
-  verificarToken,
-  async (req, res) => {
-
-    try {
-
-      const idUsuario =
-        req.usuario.id_usuario;
-
-
-      const resultado =
-        await pool.query(
-          `
-          SELECT
-            id_usuario,
-            nombre,
-            correo,
-            rol,
-            fecha_registro
-
-          FROM usuarios
-
-          WHERE id_usuario = $1
-          `,
-          [idUsuario]
-        );
-
-
-      if (
-        resultado.rows.length === 0
-      ) {
-
-        return res.status(404).json({
-          mensaje:
-            "Usuario no encontrado"
-        });
-
-      }
-
-
-      return res.json({
-
-        usuario:
-          resultado.rows[0]
-
+    if (!r.rows.length) {
+      return res.status(401).json({
+        mensaje: "Usuario no encontrado"
       });
-
-
-    } catch (error) {
-
-      console.error(
-        "Error al consultar perfil:",
-        error
-      );
-
-
-      return res.status(500).json({
-        mensaje:
-          "Error interno del servidor"
-      });
-
     }
 
+    res.json({ usuario: r.rows[0] });
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      mensaje: "Error al cargar el perfil"
+    });
   }
-);
+});
 
+// EDITAR MI PERFIL
+router.put("/me", async (req, res) => {
+  try {
+    const { nombre, correo } = req.body;
 
-/*
-========================================
-HU05 - EDITAR PERFIL
-PUT /api/users/me
-========================================
-*/
-
-router.put(
-  "/me",
-  verificarToken,
-  async (req, res) => {
-
-    try {
-
-      const idUsuario =
-        req.usuario.id_usuario;
-
-
-      const {
-        nombre,
-        correo
-      } = req.body;
-
-
-      if (!nombre || !correo) {
-
-        return res.status(400).json({
-          mensaje:
-            "Nombre y correo son obligatorios"
-        });
-
-      }
-
-
-      const correoNormalizado =
-        correo.trim().toLowerCase();
-
-
-      /*
-      Comprobar si el nuevo correo
-      pertenece a otro usuario.
-      */
-
-      const correoExistente =
-        await pool.query(
-          `
-          SELECT id_usuario
-
-          FROM usuarios
-
-          WHERE correo = $1
-          AND id_usuario <> $2
-          `,
-          [
-            correoNormalizado,
-            idUsuario
-          ]
-        );
-
-
-      if (
-        correoExistente.rows.length > 0
-      ) {
-
-        return res.status(409).json({
-          mensaje:
-            "Este correo ya pertenece a otro usuario"
-        });
-
-      }
-
-
-      const resultado =
-        await pool.query(
-          `
-          UPDATE usuarios
-
-          SET
-            nombre = $1,
-            correo = $2
-
-          WHERE id_usuario = $3
-
-          RETURNING
-            id_usuario,
-            nombre,
-            correo,
-            rol,
-            fecha_registro
-          `,
-          [
-            nombre.trim(),
-            correoNormalizado,
-            idUsuario
-          ]
-        );
-
-
-      return res.json({
-
+    if (
+      typeof nombre !== "string" ||
+      nombre.trim().length < 2 ||
+      nombre.trim().length > 100 ||
+      typeof correo !== "string" ||
+      correo.length > 150 ||
+      !DOMINIO.test(correo.trim())
+    ) {
+      return res.status(400).json({
         mensaje:
-          "Perfil actualizado correctamente",
-
-        usuario:
-          resultado.rows[0]
-
+          "Nombre incorrecto o correo no institucional"
       });
-
-
-    } catch (error) {
-
-      console.error(
-        "Error al actualizar:",
-        error
-      );
-
-
-      return res.status(500).json({
-        mensaje:
-          "Error interno del servidor"
-      });
-
     }
 
-  }
-);
+    const r = await pool.query(
+      `UPDATE usuarios
+       SET nombre=$1,correo=$2
+       WHERE id_usuario=$3
+       RETURNING id_usuario,nombre,correo,rol`,
+      [
+        nombre.trim(),
+        correo.trim().toLowerCase(),
+        req.usuario.id_usuario
+      ]
+    );
 
+    if (!r.rows.length) {
+      return res.status(404).json({
+        mensaje: "Usuario no encontrado"
+      });
+    }
+
+    res.json({
+      mensaje: "Perfil actualizado",
+      usuario: r.rows[0]
+    });
+
+  } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({
+        mensaje: "El correo ya está registrado"
+      });
+    }
+
+    console.error(error);
+    res.status(500).json({
+      mensaje: "No se pudo actualizar el perfil"
+    });
+  }
+});
 
 module.exports = router;

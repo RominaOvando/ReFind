@@ -1,323 +1,338 @@
 "use strict";
 
+function _toConsumableArray(arr) { return _arrayWithoutHoles(arr) || _iterableToArray(arr) || _nonIterableSpread(); }
+
+function _nonIterableSpread() { throw new TypeError("Invalid attempt to spread non-iterable instance"); }
+
+function _iterableToArray(iter) { if (Symbol.iterator in Object(iter) || Object.prototype.toString.call(iter) === "[object Arguments]") return Array.from(iter); }
+
+function _arrayWithoutHoles(arr) { if (Array.isArray(arr)) { for (var i = 0, arr2 = new Array(arr.length); i < arr.length; i++) { arr2[i] = arr[i]; } return arr2; } }
+
+function _slicedToArray(arr, i) { return _arrayWithHoles(arr) || _iterableToArrayLimit(arr, i) || _nonIterableRest(); }
+
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance"); }
+
+function _iterableToArrayLimit(arr, i) { if (!(Symbol.iterator in Object(arr) || Object.prototype.toString.call(arr) === "[object Arguments]")) { return; } var _arr = []; var _n = true; var _d = false; var _e = undefined; try { for (var _i = arr[Symbol.iterator](), _s; !(_n = (_s = _i.next()).done); _n = true) { _arr.push(_s.value); if (i && _arr.length === i) break; } } catch (err) { _d = true; _e = err; } finally { try { if (!_n && _i["return"] != null) _i["return"](); } finally { if (_d) throw _e; } } return _arr; }
+
+function _arrayWithHoles(arr) { if (Array.isArray(arr)) return arr; }
+
 var express = require("express");
 
 var pool = require("../db");
 
 var verificarToken = require("../middleware/auth");
 
-var router = express.Router();
-var categorias = ["Electrónica", "Documentos", "Accesorios", "Ropa", "Libros", "Llaves", "Otros"]; // =======================================
-// VERIFICAR ROL REAL EN POSTGRESQL
-// =======================================
+var _require = require("../services/permisos"),
+    identificarUsuario = _require.identificarUsuario,
+    soloAdmin = _require.soloAdmin;
 
-function obtenerRol(req, res, next) {
-  var resultado;
-  return regeneratorRuntime.async(function obtenerRol$(_context) {
+var _require2 = require("../services/archivos"),
+    upload = _require2.upload,
+    guardarImagen = _require2.guardarImagen,
+    eliminarImagen = _require2.eliminarImagen;
+
+var router = express.Router();
+var CATEGORIAS = ["Electrónica", "Documentos", "Accesorios", "Ropa", "Libros", "Llaves", "Otros"]; // Validamos datos del administrador.
+
+function validar(body) {
+  var titulo = body.titulo,
+      categoria = body.categoria,
+      descripcion = body.descripcion,
+      marca = body.marca,
+      color = body.color,
+      tipo_conexion = body.tipo_conexion,
+      caracteristicas_privadas = body.caracteristicas_privadas,
+      lugar = body.lugar,
+      fecha_evento = body.fecha_evento;
+  if (typeof titulo !== "string" || titulo.trim().length < 3 || titulo.length > 120) return "Nombre genérico incorrecto";
+
+  if (!CATEGORIAS.includes(categoria)) {
+    return "Categoría incorrecta";
+  }
+
+  for (var _i = 0, _arr = [["Descripción", descripcion, 2000], ["Características", caracteristicas_privadas, 2000], ["Lugar", lugar, 150]]; _i < _arr.length; _i++) {
+    var _arr$_i = _slicedToArray(_arr[_i], 3),
+        nombre = _arr$_i[0],
+        valor = _arr$_i[1],
+        max = _arr$_i[2];
+
+    if (typeof valor !== "string" || valor.trim().length < 3 || valor.length > max) return "".concat(nombre, " incorrecto");
+  }
+
+  for (var _i2 = 0, _arr2 = [marca, color, tipo_conexion]; _i2 < _arr2.length; _i2++) {
+    var _valor = _arr2[_i2];
+    if (typeof _valor !== "string" || _valor.length > 100) return "Campos privados incorrectos";
+  }
+
+  if (typeof fecha_evento !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(fecha_evento)) return "Fecha incorrecta";
+  var fecha = new Date(fecha_evento + "T00:00:00Z");
+  if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== fecha_evento || fecha_evento > new Date().toISOString().slice(0, 10)) return "Fecha incorrecta";
+  return null;
+}
+
+function valores(body) {
+  return [body.titulo.trim(), body.categoria, body.descripcion.trim(), body.marca.trim(), body.color.trim(), body.tipo_conexion.trim(), body.caracteristicas_privadas.trim(), body.lugar.trim(), body.fecha_evento];
+}
+
+router.use(verificarToken, identificarUsuario); // =====================================
+// CATÁLOGO
+// =====================================
+
+router.get("/", function _callee(req, res) {
+  var busqueda, categoria, r;
+  return regeneratorRuntime.async(function _callee$(_context) {
     while (1) {
       switch (_context.prev = _context.next) {
         case 0:
           _context.prev = 0;
-          _context.next = 3;
-          return regeneratorRuntime.awrap(pool.query("SELECT rol FROM usuarios WHERE id_usuario = $1", [req.usuario.id_usuario]));
+          busqueda = String(req.query.busqueda || "");
+          categoria = String(req.query.categoria || "");
 
-        case 3:
-          resultado = _context.sent;
-
-          if (resultado.rows.length) {
-            _context.next = 6;
+          if (!(busqueda.length > 120)) {
+            _context.next = 5;
             break;
           }
 
-          return _context.abrupt("return", res.status(401).json({
-            mensaje: "Usuario no encontrado"
+          return _context.abrupt("return", res.status(400).json({
+            mensaje: "Búsqueda demasiado larga"
           }));
 
-        case 6:
-          req.rolActual = resultado.rows[0].rol;
-          next();
-          _context.next = 14;
+        case 5:
+          if (!(categoria && !CATEGORIAS.includes(categoria))) {
+            _context.next = 7;
+            break;
+          }
+
+          return _context.abrupt("return", res.status(400).json({
+            mensaje: "Categoría no válida"
+          }));
+
+        case 7:
+          _context.next = 9;
+          return regeneratorRuntime.awrap(pool.query(req.rolActual === "administrador" ? "\n          SELECT\n            id_objeto, titulo, categoria,\n            descripcion, marca, color,\n            tipo_conexion, caracteristicas_privadas,\n            lugar, fecha_evento, estado,\n            fecha_publicacion,\n            (imagen_privada IS NOT NULL) AS tiene_imagen\n          FROM objetos\n          WHERE tipo = 'encontrado'\n            AND ($1 = '' OR titulo ILIKE '%' || $1 || '%')\n            AND ($2 = '' OR categoria = $2)\n          ORDER BY fecha_publicacion DESC\n          LIMIT 100\n        " : "\n          SELECT\n            id_objeto, titulo, categoria, estado\n          FROM objetos\n          WHERE tipo = 'encontrado'\n            AND estado = 'activo'\n            AND ($1 = '' OR titulo ILIKE '%' || $1 || '%')\n            AND ($2 = '' OR categoria = $2)\n          ORDER BY fecha_publicacion DESC\n          LIMIT 100\n        ", [busqueda, categoria]));
+
+        case 9:
+          r = _context.sent;
+          res.json({
+            objetos: r.rows
+          });
+          _context.next = 17;
           break;
 
-        case 10:
-          _context.prev = 10;
+        case 13:
+          _context.prev = 13;
           _context.t0 = _context["catch"](0);
           console.error(_context.t0);
           res.status(500).json({
-            mensaje: "Error al verificar usuario"
+            mensaje: "Error al consultar objetos"
           });
 
-        case 14:
+        case 17:
         case "end":
           return _context.stop();
       }
     }
-  }, null, null, [[0, 10]]);
-}
+  }, null, null, [[0, 13]]);
+}); // =====================================
+// CREAR OBJETO
+// =====================================
 
-function soloAdmin(req, res, next) {
-  if (req.rolActual !== "administrador") {
-    return res.status(403).json({
-      mensaje: "Solo el administrador puede realizar esta operación"
-    });
-  }
-
-  next();
-} // =======================================
-// DATOS PÚBLICOS: SOLO LO GENERAL
-// =======================================
-
-
-var CAMPOS_PUBLICOS = "\n  id_objeto,\n  titulo,\n  categoria,\n  tipo,\n  estado\n"; // =======================================
-// DATOS PRIVADOS: ADMINISTRADOR
-// =======================================
-
-var CAMPOS_ADMIN = "\n  o.*,\n  u.nombre AS nombre_usuario\n"; // =======================================
-// VALIDAR OBJETO DEL ADMINISTRADOR
-// =======================================
-
-function validarObjeto(body) {
-  var tipo = body.tipo,
-      titulo = body.titulo,
-      categoria = body.categoria,
-      descripcion = body.descripcion,
-      lugar = body.lugar,
-      fecha_evento = body.fecha_evento,
-      marca = body.marca,
-      color = body.color,
-      tipo_conexion = body.tipo_conexion,
-      caracteristicas_privadas = body.caracteristicas_privadas;
-
-  if (!["perdido", "encontrado"].includes(tipo)) {
-    return "Tipo de objeto incorrecto";
-  }
-
-  if (typeof titulo !== "string" || titulo.trim().length < 3 || titulo.trim().length > 120) {
-    return "Escribe un nombre genérico de 3 a 120 caracteres";
-  }
-
-  if (!categorias.includes(categoria)) {
-    return "Categoría incorrecta";
-  }
-
-  if (typeof descripcion !== "string" || descripcion.trim().length < 10 || descripcion.trim().length > 2000) {
-    return "La descripción debe tener entre 10 y 2000 caracteres";
-  }
-
-  if (typeof lugar !== "string" || lugar.trim().length < 3 || lugar.trim().length > 150) {
-    return "Lugar incorrecto";
-  }
-
-  if (typeof fecha_evento !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(fecha_evento)) {
-    return "Fecha incorrecta";
-  }
-
-  var fecha = new Date(fecha_evento + "T00:00:00Z");
-
-  if (Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== fecha_evento || fecha_evento > new Date().toISOString().slice(0, 10)) {
-    return "Fecha no válida";
-  }
-
-  for (var _i = 0, _arr = [marca, color, tipo_conexion]; _i < _arr.length; _i++) {
-    var dato = _arr[_i];
-
-    if (typeof dato !== "string" || dato.trim().length < 2 || dato.trim().length > 100) {
-      return "Completa marca, color y tipo o característica técnica";
-    }
-  }
-
-  if (typeof caracteristicas_privadas !== "string" || caracteristicas_privadas.trim().length < 10 || caracteristicas_privadas.length > 2000) {
-    return "Describe las características privadas del objeto";
-  }
-
-  return null;
-} // =======================================
-// PUBLICAR OBJETO
-// SOLO ADMINISTRADOR
-// =======================================
-
-
-router.post("/", verificarToken, obtenerRol, soloAdmin, function _callee(req, res) {
-  var validacion, _req$body, tipo, titulo, descripcion, categoria, lugar, fecha_evento, marca, color, tipo_conexion, caracteristicas_privadas, resultado;
-
-  return regeneratorRuntime.async(function _callee$(_context2) {
+router.post("/", soloAdmin, upload.single("imagen"), function _callee2(req, res) {
+  var nuevaImagen, error, params, r;
+  return regeneratorRuntime.async(function _callee2$(_context2) {
     while (1) {
       switch (_context2.prev = _context2.next) {
         case 0:
-          _context2.prev = 0;
-          validacion = validarObjeto(req.body);
+          nuevaImagen = null;
+          _context2.prev = 1;
+          error = validar(req.body);
 
-          if (!validacion) {
-            _context2.next = 4;
+          if (!error) {
+            _context2.next = 5;
             break;
           }
 
           return _context2.abrupt("return", res.status(400).json({
-            mensaje: validacion
+            mensaje: error
           }));
 
-        case 4:
-          _req$body = req.body, tipo = _req$body.tipo, titulo = _req$body.titulo, descripcion = _req$body.descripcion, categoria = _req$body.categoria, lugar = _req$body.lugar, fecha_evento = _req$body.fecha_evento, marca = _req$body.marca, color = _req$body.color, tipo_conexion = _req$body.tipo_conexion, caracteristicas_privadas = _req$body.caracteristicas_privadas;
-          _context2.next = 7;
-          return regeneratorRuntime.awrap(pool.query("\n        INSERT INTO objetos (\n          id_usuario,\n          tipo,\n          titulo,\n          descripcion,\n          categoria,\n          lugar,\n          fecha_evento,\n          marca,\n          color,\n          tipo_conexion,\n          caracteristicas_privadas\n        )\n        VALUES (\n          $1, $2, $3, $4, $5, $6,\n          $7, $8, $9, $10, $11\n        )\n        RETURNING *\n        ", [req.usuario.id_usuario, tipo, titulo.trim(), descripcion.trim(), categoria, lugar.trim(), fecha_evento, marca.trim(), color.trim(), tipo_conexion.trim(), caracteristicas_privadas.trim()]));
+        case 5:
+          if (!req.file) {
+            _context2.next = 9;
+            break;
+          }
 
-        case 7:
-          resultado = _context2.sent;
-          return _context2.abrupt("return", res.status(201).json({
-            mensaje: "Objeto registrado correctamente",
-            objeto: resultado.rows[0]
-          }));
+          _context2.next = 8;
+          return regeneratorRuntime.awrap(guardarImagen(req.file.buffer));
 
-        case 11:
-          _context2.prev = 11;
-          _context2.t0 = _context2["catch"](0);
+        case 8:
+          nuevaImagen = _context2.sent;
+
+        case 9:
+          params = [req.usuario.id_usuario].concat(_toConsumableArray(valores(req.body)), [nuevaImagen]);
+          _context2.next = 12;
+          return regeneratorRuntime.awrap(pool.query("\n        INSERT INTO objetos (\n          id_usuario, titulo, categoria,\n          descripcion, marca, color,\n          tipo_conexion, caracteristicas_privadas,\n          lugar, fecha_evento, imagen_privada,\n          tipo, estado\n        )\n        VALUES (\n          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,\n          'encontrado','activo'\n        )\n        RETURNING id_objeto\n        ", params));
+
+        case 12:
+          r = _context2.sent;
+          res.status(201).json({
+            mensaje: "Objeto registrado",
+            objeto: r.rows[0]
+          });
+          _context2.next = 23;
+          break;
+
+        case 16:
+          _context2.prev = 16;
+          _context2.t0 = _context2["catch"](1);
+
+          if (!nuevaImagen) {
+            _context2.next = 21;
+            break;
+          }
+
+          _context2.next = 21;
+          return regeneratorRuntime.awrap(eliminarImagen(nuevaImagen));
+
+        case 21:
           console.error(_context2.t0);
-          return _context2.abrupt("return", res.status(500).json({
-            mensaje: "Error al registrar objeto"
-          }));
+          res.status(500).json({
+            mensaje: "No se pudo registrar el objeto"
+          });
 
-        case 15:
+        case 23:
         case "end":
           return _context2.stop();
       }
     }
-  }, null, null, [[0, 11]]);
-}); // =======================================
-// LISTAR OBJETOS SEGÚN EL ROL
-// =======================================
+  }, null, null, [[1, 16]]);
+}); // =====================================
+// EDITAR OBJETO DESPUÉS DE PUBLICARLO
+// =====================================
 
-router.get("/", verificarToken, obtenerRol, function _callee2(req, res) {
-  var _req$query, _req$query$busqueda, busqueda, _req$query$tipo, tipo, _req$query$categoria, categoria, _req$query$estado, estado, valores, condiciones, where, consulta, resultado;
-
-  return regeneratorRuntime.async(function _callee2$(_context3) {
+router.put("/:id", soloAdmin, upload.single("imagen"), function _callee3(req, res) {
+  var id, errorValidacion, nuevaImagen, anterior, actual, r;
+  return regeneratorRuntime.async(function _callee3$(_context3) {
     while (1) {
       switch (_context3.prev = _context3.next) {
         case 0:
-          _context3.prev = 0;
-          _req$query = req.query, _req$query$busqueda = _req$query.busqueda, busqueda = _req$query$busqueda === void 0 ? "" : _req$query$busqueda, _req$query$tipo = _req$query.tipo, tipo = _req$query$tipo === void 0 ? "" : _req$query$tipo, _req$query$categoria = _req$query.categoria, categoria = _req$query$categoria === void 0 ? "" : _req$query$categoria, _req$query$estado = _req$query.estado, estado = _req$query$estado === void 0 ? "" : _req$query$estado;
+          id = Number(req.params.id);
 
-          if (![busqueda, tipo, categoria, estado].some(function (valor) {
-            return typeof valor !== "string";
-          })) {
-            _context3.next = 4;
+          if (!(!Number.isSafeInteger(id) || id <= 0)) {
+            _context3.next = 3;
             break;
           }
 
           return _context3.abrupt("return", res.status(400).json({
-            mensaje: "Filtros incorrectos"
+            mensaje: "ID no válido"
           }));
 
-        case 4:
-          if (!(busqueda.length > 120)) {
+        case 3:
+          errorValidacion = validar(req.body);
+
+          if (!errorValidacion) {
             _context3.next = 6;
             break;
           }
 
           return _context3.abrupt("return", res.status(400).json({
-            mensaje: "Búsqueda demasiado larga"
+            mensaje: errorValidacion
           }));
 
         case 6:
-          if (!(tipo && !["perdido", "encontrado"].includes(tipo))) {
-            _context3.next = 8;
+          nuevaImagen = null;
+          anterior = null;
+          _context3.prev = 8;
+          _context3.next = 11;
+          return regeneratorRuntime.awrap(pool.query("SELECT imagen_privada\n         FROM objetos WHERE id_objeto=$1", [id]));
+
+        case 11:
+          actual = _context3.sent;
+
+          if (actual.rows.length) {
+            _context3.next = 14;
             break;
           }
 
-          return _context3.abrupt("return", res.status(400).json({
-            mensaje: "Tipo incorrecto"
+          return _context3.abrupt("return", res.status(404).json({
+            mensaje: "Objeto no encontrado"
           }));
 
-        case 8:
-          if (!(categoria && !categorias.includes(categoria))) {
-            _context3.next = 10;
+        case 14:
+          anterior = actual.rows[0].imagen_privada;
+
+          if (!req.file) {
+            _context3.next = 19;
             break;
           }
 
-          return _context3.abrupt("return", res.status(400).json({
-            mensaje: "Categoría incorrecta"
-          }));
+          _context3.next = 18;
+          return regeneratorRuntime.awrap(guardarImagen(req.file.buffer));
 
-        case 10:
-          if (!(estado && !["activo", "resuelto"].includes(estado))) {
-            _context3.next = 12;
+        case 18:
+          nuevaImagen = _context3.sent;
+
+        case 19:
+          _context3.next = 21;
+          return regeneratorRuntime.awrap(pool.query("\n        UPDATE objetos SET\n          titulo=$1,\n          categoria=$2,\n          descripcion=$3,\n          marca=$4,\n          color=$5,\n          tipo_conexion=$6,\n          caracteristicas_privadas=$7,\n          lugar=$8,\n          fecha_evento=$9,\n          imagen_privada=COALESCE($10,imagen_privada),\n          fecha_actualizacion=NOW()\n        WHERE id_objeto=$11\n        RETURNING id_objeto\n        ", [].concat(_toConsumableArray(valores(req.body)), [nuevaImagen, id])));
+
+        case 21:
+          r = _context3.sent;
+
+          if (!(nuevaImagen && anterior)) {
+            _context3.next = 25;
             break;
           }
 
-          return _context3.abrupt("return", res.status(400).json({
-            mensaje: "Estado incorrecto"
-          }));
+          _context3.next = 25;
+          return regeneratorRuntime.awrap(eliminarImagen(anterior));
 
-        case 12:
-          valores = [];
-          condiciones = [];
+        case 25:
+          res.json({
+            mensaje: "Objeto actualizado",
+            objeto: r.rows[0]
+          });
+          _context3.next = 35;
+          break;
 
-          if (busqueda.trim()) {
-            valores.push("%" + busqueda.trim() + "%"); // Solo se busca por campos públicos.
+        case 28:
+          _context3.prev = 28;
+          _context3.t0 = _context3["catch"](8);
 
-            condiciones.push("o.titulo ILIKE $".concat(valores.length));
+          if (!nuevaImagen) {
+            _context3.next = 33;
+            break;
           }
 
-          if (tipo) {
-            valores.push(tipo);
-            condiciones.push("o.tipo = $".concat(valores.length));
-          }
+          _context3.next = 33;
+          return regeneratorRuntime.awrap(eliminarImagen(nuevaImagen));
 
-          if (categoria) {
-            valores.push(categoria);
-            condiciones.push("o.categoria = $".concat(valores.length));
-          }
-
-          if (estado) {
-            valores.push(estado);
-            condiciones.push("o.estado = $".concat(valores.length));
-          }
-
-          where = condiciones.length ? "WHERE " + condiciones.join(" AND ") : "";
-
-          if (req.rolActual === "administrador") {
-            consulta = "\n          SELECT ".concat(CAMPOS_ADMIN, "\n          FROM objetos o\n          INNER JOIN usuarios u\n            ON o.id_usuario = u.id_usuario\n          ").concat(where, "\n          ORDER BY o.fecha_publicacion DESC\n          LIMIT 100\n        ");
-          } else {
-            consulta = "\n          SELECT ".concat(CAMPOS_PUBLICOS, "\n          FROM objetos o\n          ").concat(where, "\n          ORDER BY o.fecha_publicacion DESC\n          LIMIT 100\n        ");
-          }
-
-          _context3.next = 22;
-          return regeneratorRuntime.awrap(pool.query(consulta, valores));
-
-        case 22:
-          resultado = _context3.sent;
-          return _context3.abrupt("return", res.json({
-            objetos: resultado.rows
-          }));
-
-        case 26:
-          _context3.prev = 26;
-          _context3.t0 = _context3["catch"](0);
+        case 33:
           console.error(_context3.t0);
-          return _context3.abrupt("return", res.status(500).json({
-            mensaje: "Error al consultar objetos"
-          }));
+          res.status(500).json({
+            mensaje: "Error al editar objeto"
+          });
 
-        case 30:
+        case 35:
         case "end":
           return _context3.stop();
       }
     }
-  }, null, null, [[0, 26]]);
-}); // =======================================
-// CONSULTAR OBJETO POR ID
-// =======================================
+  }, null, null, [[8, 28]]);
+}); // =====================================
+// ELIMINAR OBJETO
+// =====================================
 
-router.get("/:id", verificarToken, obtenerRol, function _callee3(req, res) {
-  var id, consulta, resultado;
-  return regeneratorRuntime.async(function _callee3$(_context4) {
+router["delete"]("/:id", soloAdmin, function _callee4(req, res) {
+  var id, referencias, r;
+  return regeneratorRuntime.async(function _callee4$(_context4) {
     while (1) {
       switch (_context4.prev = _context4.next) {
         case 0:
-          _context4.prev = 0;
           id = Number(req.params.id);
 
           if (!(!Number.isSafeInteger(id) || id <= 0)) {
-            _context4.next = 4;
+            _context4.next = 3;
             break;
           }
 
@@ -325,16 +340,32 @@ router.get("/:id", verificarToken, obtenerRol, function _callee3(req, res) {
             mensaje: "ID incorrecto"
           }));
 
-        case 4:
-          consulta = req.rolActual === "administrador" ? "\n            SELECT ".concat(CAMPOS_ADMIN, "\n            FROM objetos o\n            INNER JOIN usuarios u\n              ON o.id_usuario = u.id_usuario\n            WHERE o.id_objeto = $1\n          ") : "\n            SELECT ".concat(CAMPOS_PUBLICOS, "\n            FROM objetos o\n            WHERE o.id_objeto = $1\n          ");
-          _context4.next = 7;
-          return regeneratorRuntime.awrap(pool.query(consulta, [id]));
+        case 3:
+          _context4.prev = 3;
+          _context4.next = 6;
+          return regeneratorRuntime.awrap(pool.query("SELECT COUNT(*)::int AS total\n       FROM solicitudes WHERE id_objeto=$1", [id]));
 
-        case 7:
-          resultado = _context4.sent;
+        case 6:
+          referencias = _context4.sent;
 
-          if (resultado.rows.length) {
-            _context4.next = 10;
+          if (!(referencias.rows[0].total > 0)) {
+            _context4.next = 9;
+            break;
+          }
+
+          return _context4.abrupt("return", res.status(409).json({
+            mensaje: "Este objeto tiene solicitudes. " + "Conserva su historial."
+          }));
+
+        case 9:
+          _context4.next = 11;
+          return regeneratorRuntime.awrap(pool.query("DELETE FROM objetos\n       WHERE id_objeto=$1\n       RETURNING imagen_privada", [id]));
+
+        case 11:
+          r = _context4.sent;
+
+          if (r.rows.length) {
+            _context4.next = 14;
             break;
           }
 
@@ -342,163 +373,36 @@ router.get("/:id", verificarToken, obtenerRol, function _callee3(req, res) {
             mensaje: "Objeto no encontrado"
           }));
 
-        case 10:
-          return _context4.abrupt("return", res.json({
-            objeto: resultado.rows[0]
-          }));
+        case 14:
+          if (!r.rows[0].imagen_privada) {
+            _context4.next = 17;
+            break;
+          }
 
-        case 13:
-          _context4.prev = 13;
-          _context4.t0 = _context4["catch"](0);
-          console.error(_context4.t0);
-          return _context4.abrupt("return", res.status(500).json({
-            mensaje: "Error al consultar objeto"
-          }));
+          _context4.next = 17;
+          return regeneratorRuntime.awrap(eliminarImagen(r.rows[0].imagen_privada));
 
         case 17:
+          res.json({
+            mensaje: "Objeto eliminado"
+          });
+          _context4.next = 24;
+          break;
+
+        case 20:
+          _context4.prev = 20;
+          _context4.t0 = _context4["catch"](3);
+          console.error(_context4.t0);
+          res.status(500).json({
+            mensaje: "Error al eliminar objeto"
+          });
+
+        case 24:
         case "end":
           return _context4.stop();
       }
     }
-  }, null, null, [[0, 13]]);
-}); // =======================================
-// ACTUALIZAR ESTADO
-// SOLO ADMINISTRADOR
-// =======================================
-
-router.patch("/:id/estado", verificarToken, obtenerRol, soloAdmin, function _callee4(req, res) {
-  var id, estado, resultado;
-  return regeneratorRuntime.async(function _callee4$(_context5) {
-    while (1) {
-      switch (_context5.prev = _context5.next) {
-        case 0:
-          _context5.prev = 0;
-          id = Number(req.params.id);
-          estado = req.body.estado;
-
-          if (!(!Number.isSafeInteger(id) || id <= 0)) {
-            _context5.next = 5;
-            break;
-          }
-
-          return _context5.abrupt("return", res.status(400).json({
-            mensaje: "ID incorrecto"
-          }));
-
-        case 5:
-          if (["activo", "resuelto"].includes(estado)) {
-            _context5.next = 7;
-            break;
-          }
-
-          return _context5.abrupt("return", res.status(400).json({
-            mensaje: "Estado incorrecto"
-          }));
-
-        case 7:
-          if (!(estado === "resuelto")) {
-            _context5.next = 9;
-            break;
-          }
-
-          return _context5.abrupt("return", res.status(409).json({
-            mensaje: "La resolución del objeto requiere el proceso de verificación de una etapa posterior"
-          }));
-
-        case 9:
-          _context5.next = 11;
-          return regeneratorRuntime.awrap(pool.query("\n        UPDATE objetos\n        SET\n          estado = $1,\n          fecha_actualizacion = NOW()\n        WHERE id_objeto = $2\n        RETURNING *\n        ", [estado, id]));
-
-        case 11:
-          resultado = _context5.sent;
-
-          if (resultado.rows.length) {
-            _context5.next = 14;
-            break;
-          }
-
-          return _context5.abrupt("return", res.status(404).json({
-            mensaje: "Objeto no encontrado"
-          }));
-
-        case 14:
-          return _context5.abrupt("return", res.json({
-            mensaje: "Objeto reactivado",
-            objeto: resultado.rows[0]
-          }));
-
-        case 17:
-          _context5.prev = 17;
-          _context5.t0 = _context5["catch"](0);
-          console.error(_context5.t0);
-          return _context5.abrupt("return", res.status(500).json({
-            mensaje: "Error al actualizar objeto"
-          }));
-
-        case 21:
-        case "end":
-          return _context5.stop();
-      }
-    }
-  }, null, null, [[0, 17]]);
-}); // =======================================
-// ELIMINAR OBJETO
-// SOLO ADMINISTRADOR
-// =======================================
-
-router["delete"]("/:id", verificarToken, obtenerRol, soloAdmin, function _callee5(req, res) {
-  var id, resultado;
-  return regeneratorRuntime.async(function _callee5$(_context6) {
-    while (1) {
-      switch (_context6.prev = _context6.next) {
-        case 0:
-          _context6.prev = 0;
-          id = Number(req.params.id);
-
-          if (!(!Number.isSafeInteger(id) || id <= 0)) {
-            _context6.next = 4;
-            break;
-          }
-
-          return _context6.abrupt("return", res.status(400).json({
-            mensaje: "ID incorrecto"
-          }));
-
-        case 4:
-          _context6.next = 6;
-          return regeneratorRuntime.awrap(pool.query("\n        DELETE FROM objetos\n        WHERE id_objeto = $1\n        RETURNING id_objeto\n        ", [id]));
-
-        case 6:
-          resultado = _context6.sent;
-
-          if (resultado.rows.length) {
-            _context6.next = 9;
-            break;
-          }
-
-          return _context6.abrupt("return", res.status(404).json({
-            mensaje: "Objeto no encontrado"
-          }));
-
-        case 9:
-          return _context6.abrupt("return", res.json({
-            mensaje: "Objeto eliminado"
-          }));
-
-        case 12:
-          _context6.prev = 12;
-          _context6.t0 = _context6["catch"](0);
-          console.error(_context6.t0);
-          return _context6.abrupt("return", res.status(500).json({
-            mensaje: "Error al eliminar objeto"
-          }));
-
-        case 16:
-        case "end":
-          return _context6.stop();
-      }
-    }
-  }, null, null, [[0, 12]]);
+  }, null, null, [[3, 20]]);
 });
 module.exports = router;
 //# sourceMappingURL=objetos.dev.js.map

@@ -1,0 +1,96 @@
+﻿
+import {
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode
+} from "react";
+
+import "./sprintFinal.css";
+import "./styles.css";
+
+const API = "http://localhost:3000/api";
+
+const CATEGORIAS = [
+  "Electrónica",
+  "Documentos",
+  "Accesorios",
+  "Ropa",
+  "Libros",
+  "Llaves",
+  "Otros"
+];
+
+type Usuario = {
+  id_usuario: number;
+  nombre: string;
+  correo: string;
+  rol: "administrador" | "estudiante";
+};
+
+type Objeto = {
+  id_objeto: number;
+  titulo: string;
+  categoria: string;
+  estado: string;
+  descripcion?: string;
+  marca?: string;
+  color?: string;
+  tipo_conexion?: string;
+  caracteristicas_privadas?: string;
+  lugar?: string;
+  fecha_evento?: string;
+  tiene_imagen?: boolean;
+};
+
+type Candidato = {
+  id_coincidencia: number;
+  id_objeto: number;
+  objeto_titulo: string;
+  objeto_estado: string;
+  objeto_categoria: string;
+  estado: string;
+  porcentaje: number | null;
+  resultado_ia?: {
+    resumen?: string;
+    nivel?: string;
+    coincidencias?: string[];
+    diferencias?: string[];
+    ambiguedades?: string[];
+  };
+  entrevista_fecha?: string;
+  entrevista_ocupada?: boolean;
+};
+
+type Busqueda = {
+  imagen_estudiante?: string | null;
+
+  id_busqueda: number;
+  titulo: string;
+  categoria: string;
+  descripcion_propiedad: string;
+  estado: string;
+  total_comparados: number;
+  estudiante_nombre?: string;
+  estudiante_correo?: string;
+  entrevista_fecha?: string | null;
+  candidatos?: Candidato[];
+};
+
+type Entrega = {
+  id_entrega: number;
+  id_objeto: number;
+  nombre_objeto: string;
+  id_administrador?: number;
+  nombre_administrador: string;
+  correo_administrador: string;
+  id_estudiante?: number;
+  nombre_estudiante: string;
+  correo_estudiante: string;
+  fecha_entrega: string;
+  observaciones?: string;
+};
+
+type Pantalla =
+  | "inicio"

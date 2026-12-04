@@ -9,15 +9,10 @@ var jwt = require("jsonwebtoken");
 var pool = require("../db");
 
 var router = express.Router();
-/*
-========================================
-HU01 - REGISTRAR USUARIO
-POST /api/auth/register
-========================================
-*/
+var CORREO_INSTITUCIONAL = /^[^\s@]+@universidad\.edu$/i; // REGISTRO
 
 router.post("/register", function _callee(req, res) {
-  var _req$body, nombre, correo, password, correoNormalizado, usuarioExistente, passwordHash, resultado;
+  var _req$body, nombre, correo, password, nombreLimpio, correoLimpio, hash, resultado;
 
   return regeneratorRuntime.async(function _callee$(_context) {
     while (1) {
@@ -26,82 +21,95 @@ router.post("/register", function _callee(req, res) {
           _context.prev = 0;
           _req$body = req.body, nombre = _req$body.nombre, correo = _req$body.correo, password = _req$body.password;
 
-          if (!(!nombre || !correo || !password)) {
+          if (!(typeof nombre !== "string" || typeof correo !== "string" || typeof password !== "string")) {
             _context.next = 4;
             break;
           }
 
           return _context.abrupt("return", res.status(400).json({
-            mensaje: "Nombre, correo y contraseña son obligatorios"
+            mensaje: "Completa todos los campos"
           }));
 
         case 4:
-          if (!(password.length < 6)) {
-            _context.next = 6;
+          nombreLimpio = nombre.trim();
+          correoLimpio = correo.trim().toLowerCase();
+
+          if (!(nombreLimpio.length < 2 || nombreLimpio.length > 100)) {
+            _context.next = 8;
             break;
           }
 
           return _context.abrupt("return", res.status(400).json({
-            mensaje: "La contraseña debe tener mínimo 6 caracteres"
+            mensaje: "Nombre no válido"
           }));
 
-        case 6:
-          correoNormalizado = correo.trim().toLowerCase();
-          _context.next = 9;
-          return regeneratorRuntime.awrap(pool.query("\n        SELECT id_usuario\n        FROM usuarios\n        WHERE correo = $1\n        ", [correoNormalizado]));
+        case 8:
+          if (!(correoLimpio.length > 150 || !CORREO_INSTITUCIONAL.test(correoLimpio))) {
+            _context.next = 10;
+            break;
+          }
 
-        case 9:
-          usuarioExistente = _context.sent;
+          return _context.abrupt("return", res.status(400).json({
+            mensaje: "Solo puedes registrarte con @universidad.edu"
+          }));
 
-          if (!(usuarioExistente.rows.length > 0)) {
+        case 10:
+          if (!(password.length < 8 || password.length > 72)) {
             _context.next = 12;
             break;
           }
 
-          return _context.abrupt("return", res.status(409).json({
-            mensaje: "Este correo ya está registrado"
+          return _context.abrupt("return", res.status(400).json({
+            mensaje: "La contraseña debe tener entre 8 y 72 caracteres"
           }));
 
         case 12:
           _context.next = 14;
-          return regeneratorRuntime.awrap(bcrypt.hash(password, 10));
+          return regeneratorRuntime.awrap(bcrypt.hash(password, 12));
 
         case 14:
-          passwordHash = _context.sent;
+          hash = _context.sent;
           _context.next = 17;
-          return regeneratorRuntime.awrap(pool.query("\n        INSERT INTO usuarios\n        (\n          nombre,\n          correo,\n          password_hash,\n          rol\n        )\n\n        VALUES ($1, $2, $3, $4)\n\n        RETURNING\n          id_usuario,\n          nombre,\n          correo,\n          rol,\n          fecha_registro\n        ", [nombre.trim(), correoNormalizado, passwordHash, "estudiante"]));
+          return regeneratorRuntime.awrap(pool.query("INSERT INTO usuarios\n       (nombre, correo, password_hash, rol)\n       VALUES ($1, $2, $3, 'estudiante')\n       RETURNING id_usuario, nombre, correo, rol", [nombreLimpio, correoLimpio, hash]));
 
         case 17:
           resultado = _context.sent;
-          return _context.abrupt("return", res.status(201).json({
-            mensaje: "Usuario registrado correctamente",
+          res.status(201).json({
+            mensaje: "Cuenta registrada",
             usuario: resultado.rows[0]
-          }));
+          });
+          _context.next = 27;
+          break;
 
         case 21:
           _context.prev = 21;
           _context.t0 = _context["catch"](0);
-          console.error("Error al registrar:", _context.t0);
-          return _context.abrupt("return", res.status(500).json({
-            mensaje: "Error interno del servidor"
+
+          if (!(_context.t0.code === "23505")) {
+            _context.next = 25;
+            break;
+          }
+
+          return _context.abrupt("return", res.status(409).json({
+            mensaje: "El correo ya está registrado"
           }));
 
         case 25:
+          console.error(_context.t0);
+          res.status(500).json({
+            mensaje: "Error al registrar usuario"
+          });
+
+        case 27:
         case "end":
           return _context.stop();
       }
     }
   }, null, null, [[0, 21]]);
-});
-/*
-========================================
-HU02 - INICIAR SESIÓN
-POST /api/auth/login
-========================================
-*/
+}); // LOGIN
 
 router.post("/login", function _callee2(req, res) {
-  var _req$body2, correo, password, correoNormalizado, resultado, usuario, passwordCorrecta, token;
+  var _req$body2, correo, password, correoLimpio, r, usuario, correcto, token;
 
   return regeneratorRuntime.async(function _callee2$(_context2) {
     while (1) {
@@ -110,25 +118,37 @@ router.post("/login", function _callee2(req, res) {
           _context2.prev = 0;
           _req$body2 = req.body, correo = _req$body2.correo, password = _req$body2.password;
 
-          if (!(!correo || !password)) {
+          if (!(typeof correo !== "string" || typeof password !== "string")) {
             _context2.next = 4;
             break;
           }
 
           return _context2.abrupt("return", res.status(400).json({
-            mensaje: "Correo y contraseña son obligatorios"
+            mensaje: "Credenciales incorrectas"
           }));
 
         case 4:
-          correoNormalizado = correo.trim().toLowerCase();
-          _context2.next = 7;
-          return regeneratorRuntime.awrap(pool.query("\n        SELECT *\n        FROM usuarios\n        WHERE correo = $1\n        ", [correoNormalizado]));
+          correoLimpio = correo.trim().toLowerCase(); // El acceso también utiliza cuentas
+          // con dominio institucional.
+
+          if (CORREO_INSTITUCIONAL.test(correoLimpio)) {
+            _context2.next = 7;
+            break;
+          }
+
+          return _context2.abrupt("return", res.status(401).json({
+            mensaje: "Utiliza tu correo @universidad.edu"
+          }));
 
         case 7:
-          resultado = _context2.sent;
+          _context2.next = 9;
+          return regeneratorRuntime.awrap(pool.query("SELECT * FROM usuarios WHERE correo = $1", [correoLimpio]));
 
-          if (!(resultado.rows.length === 0)) {
-            _context2.next = 10;
+        case 9:
+          r = _context2.sent;
+
+          if (r.rows.length) {
+            _context2.next = 12;
             break;
           }
 
@@ -136,16 +156,16 @@ router.post("/login", function _callee2(req, res) {
             mensaje: "Correo o contraseña incorrectos"
           }));
 
-        case 10:
-          usuario = resultado.rows[0];
-          _context2.next = 13;
+        case 12:
+          usuario = r.rows[0];
+          _context2.next = 15;
           return regeneratorRuntime.awrap(bcrypt.compare(password, usuario.password_hash));
 
-        case 13:
-          passwordCorrecta = _context2.sent;
+        case 15:
+          correcto = _context2.sent;
 
-          if (passwordCorrecta) {
-            _context2.next = 16;
+          if (correcto) {
+            _context2.next = 18;
             break;
           }
 
@@ -153,10 +173,7 @@ router.post("/login", function _callee2(req, res) {
             mensaje: "Correo o contraseña incorrectos"
           }));
 
-        case 16:
-          /*
-          Creamos un token JWT.
-          */
+        case 18:
           token = jwt.sign({
             id_usuario: usuario.id_usuario,
             correo: usuario.correo,
@@ -164,8 +181,7 @@ router.post("/login", function _callee2(req, res) {
           }, process.env.JWT_SECRET, {
             expiresIn: "8h"
           });
-          return _context2.abrupt("return", res.json({
-            mensaje: "Inicio de sesión correcto",
+          res.json({
             token: token,
             usuario: {
               id_usuario: usuario.id_usuario,
@@ -173,33 +189,28 @@ router.post("/login", function _callee2(req, res) {
               correo: usuario.correo,
               rol: usuario.rol
             }
-          }));
+          });
+          _context2.next = 26;
+          break;
 
-        case 20:
-          _context2.prev = 20;
+        case 22:
+          _context2.prev = 22;
           _context2.t0 = _context2["catch"](0);
-          console.error("Error en login:", _context2.t0);
-          return _context2.abrupt("return", res.status(500).json({
-            mensaje: "Error interno del servidor"
-          }));
+          console.error(_context2.t0);
+          res.status(500).json({
+            mensaje: "Error de inicio de sesión"
+          });
 
-        case 24:
+        case 26:
         case "end":
           return _context2.stop();
       }
     }
-  }, null, null, [[0, 20]]);
+  }, null, null, [[0, 22]]);
 });
-/*
-========================================
-HU03 - CERRAR SESIÓN
-POST /api/auth/logout
-========================================
-*/
-
 router.post("/logout", function (req, res) {
-  return res.json({
-    mensaje: "Sesión cerrada correctamente"
+  res.json({
+    mensaje: "Cierra la sesión eliminando el token"
   });
 });
 module.exports = router;

@@ -1,132 +1,76 @@
 
-const express = require("express");
-const cors = require("cors");
-
 require("dotenv").config();
 
+const express = require("express");
+const cors = require("cors");
 const pool = require("./db");
-
-const authRoutes = require("./routes/auth");
-const userRoutes = require("./routes/users");
-const objetosRoutes = require("./routes/objetos");
-const solicitudesRoutes = require("./routes/solicitudes");
-const adminRoutes = require("./routes/admin");
 
 const app = express();
 
-const PORT = process.env.PORT || 3000;
-
-
-// ======================================
-// CONFIGURACIÓN
-// ======================================
-
-app.use(
-  cors({
-    origin: "http://localhost:5173"
-  })
-);
+app.use(cors({
+  origin: process.env.FRONTEND_URL ||
+    "http://localhost:5173"
+}));
 
 app.use(express.json({ limit: "100kb" }));
 
-
-// ======================================
-// VERIFICAR CONEXIÓN
-// ======================================
-
 app.get("/api/health", async (req, res) => {
-
   try {
-
-    await pool.query("SELECT NOW()");
+    await pool.query("SELECT 1");
 
     res.json({
       status: "ok",
       sistema: "ReFind",
-      sprint: 3,
-      base_datos: "conectada"
+      sprint: 4,
+      base_datos: "conectada",
+      ia: process.env.OLLAMA_MODEL ||
+        "qwen3-vl:4b"
     });
-
-  } catch (error) {
-
-    console.error(error);
-
+  } catch {
     res.status(500).json({
       status: "error",
-      sistema: "ReFind",
       base_datos: "sin conexión"
     });
-
   }
-
 });
 
+// Rutas anteriores
+app.use("/api/auth", require("./routes/auth"));
+app.use("/api/users", require("./routes/users"));
+app.use("/api/objetos", require("./routes/objetos"));
+app.use("/api/solicitudes", require("./routes/solicitudes"));
+app.use("/api/admin", require("./routes/admin"));
+app.use("/api/ia", require("./routes/ia"));
+app.use("/api/imagenes", require("./routes/imagenes"));
 
-// ======================================
-// SPRINT 1
-// ======================================
-
-app.use("/api/auth", authRoutes);
-
-app.use("/api/users", userRoutes);
-
-
-// ======================================
-// SPRINT 2
-// ======================================
-
-app.use("/api/objetos", objetosRoutes);
-
-
-// ======================================
-// SPRINT 3
-// ======================================
-
-app.use("/api/solicitudes", solicitudesRoutes);
-
-app.use("/api/admin", adminRoutes);
-
-
-// ======================================
-// RUTA NO ENCONTRADA
-// ======================================
-
-app.use((req, res) => {
-
-  res.status(404).json({
-    mensaje: "Ruta no encontrada"
-  });
-
-});
-
-
-// ======================================
-// ERRORES
-// ======================================
+// Nueva búsqueda general: no requiere
+// seleccionar un objeto específico.
+app.use("/api/busquedas", require("./routes/busquedas"));
 
 app.use((error, req, res, next) => {
-
   console.error(error);
 
-  res.status(500).json({
-    mensaje: "Error interno del servidor"
-  });
+  if (error.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({
+      mensaje: "La imagen no puede superar los 5 MB"
+    });
+  }
 
+  res.status(400).json({
+    mensaje: error.message ||
+      "Error al procesar la solicitud"
+  });
 });
 
-
-// ======================================
-// INICIAR SERVIDOR
-// ======================================
+const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
-
-  console.log("");
-  console.log("==================================");
-  console.log("       REFIND - SPRINT 3");
-  console.log("==================================");
-  console.log(`Servidor: http://localhost:${PORT}`);
+  console.log("================================");
+  console.log("       REFIND - SPRINT FINAL");
+  console.log("================================");
   console.log(`API: http://localhost:${PORT}/api`);
-  console.log("==================================");
-
+  console.log("Búsqueda automática: activada");
+  console.log(
+    `IA: ${process.env.OLLAMA_MODEL || "qwen3-vl:4b"}`
+  );
 });

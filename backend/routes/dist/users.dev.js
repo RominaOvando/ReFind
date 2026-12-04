@@ -7,130 +7,122 @@ var pool = require("../db");
 var verificarToken = require("../middleware/auth");
 
 var router = express.Router();
-/*
-========================================
-CONSULTAR PERFIL
-GET /api/users/me
-========================================
-*/
+var DOMINIO = /^[^\s@]+@universidad\.edu$/i;
+router.use(verificarToken); // CONSULTAR MI PERFIL
 
-router.get("/me", verificarToken, function _callee(req, res) {
-  var idUsuario, resultado;
+router.get("/me", function _callee(req, res) {
+  var r;
   return regeneratorRuntime.async(function _callee$(_context) {
     while (1) {
       switch (_context.prev = _context.next) {
         case 0:
           _context.prev = 0;
-          idUsuario = req.usuario.id_usuario;
-          _context.next = 4;
-          return regeneratorRuntime.awrap(pool.query("\n          SELECT\n            id_usuario,\n            nombre,\n            correo,\n            rol,\n            fecha_registro\n\n          FROM usuarios\n\n          WHERE id_usuario = $1\n          ", [idUsuario]));
+          _context.next = 3;
+          return regeneratorRuntime.awrap(pool.query("SELECT id_usuario,nombre,correo,rol\n       FROM usuarios WHERE id_usuario=$1", [req.usuario.id_usuario]));
 
-        case 4:
-          resultado = _context.sent;
+        case 3:
+          r = _context.sent;
 
-          if (!(resultado.rows.length === 0)) {
-            _context.next = 7;
+          if (r.rows.length) {
+            _context.next = 6;
             break;
           }
 
-          return _context.abrupt("return", res.status(404).json({
+          return _context.abrupt("return", res.status(401).json({
             mensaje: "Usuario no encontrado"
           }));
 
-        case 7:
-          return _context.abrupt("return", res.json({
-            usuario: resultado.rows[0]
-          }));
+        case 6:
+          res.json({
+            usuario: r.rows[0]
+          });
+          _context.next = 13;
+          break;
 
-        case 10:
-          _context.prev = 10;
+        case 9:
+          _context.prev = 9;
           _context.t0 = _context["catch"](0);
-          console.error("Error al consultar perfil:", _context.t0);
-          return _context.abrupt("return", res.status(500).json({
-            mensaje: "Error interno del servidor"
-          }));
+          console.error(_context.t0);
+          res.status(500).json({
+            mensaje: "Error al cargar el perfil"
+          });
 
-        case 14:
+        case 13:
         case "end":
           return _context.stop();
       }
     }
-  }, null, null, [[0, 10]]);
-});
-/*
-========================================
-HU05 - EDITAR PERFIL
-PUT /api/users/me
-========================================
-*/
+  }, null, null, [[0, 9]]);
+}); // EDITAR MI PERFIL
 
-router.put("/me", verificarToken, function _callee2(req, res) {
-  var idUsuario, _req$body, nombre, correo, correoNormalizado, correoExistente, resultado;
+router.put("/me", function _callee2(req, res) {
+  var _req$body, nombre, correo, r;
 
   return regeneratorRuntime.async(function _callee2$(_context2) {
     while (1) {
       switch (_context2.prev = _context2.next) {
         case 0:
           _context2.prev = 0;
-          idUsuario = req.usuario.id_usuario;
           _req$body = req.body, nombre = _req$body.nombre, correo = _req$body.correo;
 
-          if (!(!nombre || !correo)) {
-            _context2.next = 5;
+          if (!(typeof nombre !== "string" || nombre.trim().length < 2 || nombre.trim().length > 100 || typeof correo !== "string" || correo.length > 150 || !DOMINIO.test(correo.trim()))) {
+            _context2.next = 4;
             break;
           }
 
           return _context2.abrupt("return", res.status(400).json({
-            mensaje: "Nombre y correo son obligatorios"
+            mensaje: "Nombre incorrecto o correo no institucional"
           }));
 
-        case 5:
-          correoNormalizado = correo.trim().toLowerCase();
-          /*
-          Comprobar si el nuevo correo
-          pertenece a otro usuario.
-          */
+        case 4:
+          _context2.next = 6;
+          return regeneratorRuntime.awrap(pool.query("UPDATE usuarios\n       SET nombre=$1,correo=$2\n       WHERE id_usuario=$3\n       RETURNING id_usuario,nombre,correo,rol", [nombre.trim(), correo.trim().toLowerCase(), req.usuario.id_usuario]));
 
-          _context2.next = 8;
-          return regeneratorRuntime.awrap(pool.query("\n          SELECT id_usuario\n\n          FROM usuarios\n\n          WHERE correo = $1\n          AND id_usuario <> $2\n          ", [correoNormalizado, idUsuario]));
+        case 6:
+          r = _context2.sent;
 
-        case 8:
-          correoExistente = _context2.sent;
+          if (r.rows.length) {
+            _context2.next = 9;
+            break;
+          }
 
-          if (!(correoExistente.rows.length > 0)) {
-            _context2.next = 11;
+          return _context2.abrupt("return", res.status(404).json({
+            mensaje: "Usuario no encontrado"
+          }));
+
+        case 9:
+          res.json({
+            mensaje: "Perfil actualizado",
+            usuario: r.rows[0]
+          });
+          _context2.next = 18;
+          break;
+
+        case 12:
+          _context2.prev = 12;
+          _context2.t0 = _context2["catch"](0);
+
+          if (!(_context2.t0.code === "23505")) {
+            _context2.next = 16;
             break;
           }
 
           return _context2.abrupt("return", res.status(409).json({
-            mensaje: "Este correo ya pertenece a otro usuario"
+            mensaje: "El correo ya está registrado"
           }));
 
-        case 11:
-          _context2.next = 13;
-          return regeneratorRuntime.awrap(pool.query("\n          UPDATE usuarios\n\n          SET\n            nombre = $1,\n            correo = $2\n\n          WHERE id_usuario = $3\n\n          RETURNING\n            id_usuario,\n            nombre,\n            correo,\n            rol,\n            fecha_registro\n          ", [nombre.trim(), correoNormalizado, idUsuario]));
+        case 16:
+          console.error(_context2.t0);
+          res.status(500).json({
+            mensaje: "No se pudo actualizar el perfil"
+          });
 
-        case 13:
-          resultado = _context2.sent;
-          return _context2.abrupt("return", res.json({
-            mensaje: "Perfil actualizado correctamente",
-            usuario: resultado.rows[0]
-          }));
-
-        case 17:
-          _context2.prev = 17;
-          _context2.t0 = _context2["catch"](0);
-          console.error("Error al actualizar:", _context2.t0);
-          return _context2.abrupt("return", res.status(500).json({
-            mensaje: "Error interno del servidor"
-          }));
-
-        case 21:
+        case 18:
         case "end":
           return _context2.stop();
       }
     }
-  }, null, null, [[0, 17]]);
+  }, null, null, [[0, 12]]);
 });
 module.exports = router;
 //# sourceMappingURL=users.dev.js.map

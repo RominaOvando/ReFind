@@ -1,299 +1,168 @@
+
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-
 const pool = require("../db");
 
 const router = express.Router();
 
+const CORREO_INSTITUCIONAL =
+  /^[^\s@]+@universidad\.edu$/i;
 
-/*
-========================================
-HU01 - REGISTRAR USUARIO
-POST /api/auth/register
-========================================
-*/
-
+// REGISTRO
 router.post("/register", async (req, res) => {
-
   try {
+    const { nombre, correo, password } = req.body;
 
-    const {
-      nombre,
-      correo,
-      password
-    } = req.body;
-
-
-    if (!nombre || !correo || !password) {
-
+    if (
+      typeof nombre !== "string" ||
+      typeof correo !== "string" ||
+      typeof password !== "string"
+    ) {
       return res.status(400).json({
-        mensaje:
-          "Nombre, correo y contraseña son obligatorios"
+        mensaje: "Completa todos los campos"
       });
-
     }
 
+    const nombreLimpio = nombre.trim();
+    const correoLimpio = correo.trim().toLowerCase();
 
-    if (password.length < 6) {
-
+    if (
+      nombreLimpio.length < 2 ||
+      nombreLimpio.length > 100
+    ) {
       return res.status(400).json({
-        mensaje:
-          "La contraseña debe tener mínimo 6 caracteres"
+        mensaje: "Nombre no válido"
       });
-
     }
 
+    // Solo permitimos este dominio.
+    if (
+      correoLimpio.length > 150 ||
+      !CORREO_INSTITUCIONAL.test(correoLimpio)
+    ) {
+      return res.status(400).json({
+        mensaje:
+          "Solo puedes registrarte con @universidad.edu"
+      });
+    }
 
-    const correoNormalizado =
-      correo.trim().toLowerCase();
+    if (password.length < 8 || password.length > 72) {
+      return res.status(400).json({
+        mensaje:
+          "La contraseña debe tener entre 8 y 72 caracteres"
+      });
+    }
 
+    const hash = await bcrypt.hash(password, 12);
 
-    const usuarioExistente =
-      await pool.query(
-        `
-        SELECT id_usuario
-        FROM usuarios
-        WHERE correo = $1
-        `,
-        [correoNormalizado]
-      );
+    // Ningún visitante puede registrarse
+    // directamente como administrador.
+    const resultado = await pool.query(
+      `INSERT INTO usuarios
+       (nombre, correo, password_hash, rol)
+       VALUES ($1, $2, $3, 'estudiante')
+       RETURNING id_usuario, nombre, correo, rol`,
+      [nombreLimpio, correoLimpio, hash]
+    );
 
+    res.status(201).json({
+      mensaje: "Cuenta registrada",
+      usuario: resultado.rows[0]
+    });
 
-    if (usuarioExistente.rows.length > 0) {
-
+  } catch (error) {
+    if (error.code === "23505") {
       return res.status(409).json({
-        mensaje:
-          "Este correo ya está registrado"
+        mensaje: "El correo ya está registrado"
       });
-
     }
 
-
-    /*
-    Convertimos la contraseña
-    en un hash.
-    */
-
-    const passwordHash =
-      await bcrypt.hash(password, 10);
-
-
-    const resultado =
-      await pool.query(
-        `
-        INSERT INTO usuarios
-        (
-          nombre,
-          correo,
-          password_hash,
-          rol
-        )
-
-        VALUES ($1, $2, $3, $4)
-
-        RETURNING
-          id_usuario,
-          nombre,
-          correo,
-          rol,
-          fecha_registro
-        `,
-        [
-          nombre.trim(),
-          correoNormalizado,
-          passwordHash,
-          "estudiante"
-        ]
-      );
-
-
-    return res.status(201).json({
-
-      mensaje:
-        "Usuario registrado correctamente",
-
-      usuario:
-        resultado.rows[0]
-
+    console.error(error);
+    res.status(500).json({
+      mensaje: "Error al registrar usuario"
     });
-
-
-  } catch (error) {
-
-    console.error(
-      "Error al registrar:",
-      error
-    );
-
-
-    return res.status(500).json({
-      mensaje:
-        "Error interno del servidor"
-    });
-
   }
-
 });
 
-
-/*
-========================================
-HU02 - INICIAR SESIÓN
-POST /api/auth/login
-========================================
-*/
-
+// LOGIN
 router.post("/login", async (req, res) => {
-
   try {
+    const { correo, password } = req.body;
 
-    const {
-      correo,
-      password
-    } = req.body;
-
-
-    if (!correo || !password) {
-
+    if (
+      typeof correo !== "string" ||
+      typeof password !== "string"
+    ) {
       return res.status(400).json({
-        mensaje:
-          "Correo y contraseña son obligatorios"
+        mensaje: "Credenciales incorrectas"
       });
-
     }
 
+    const correoLimpio = correo.trim().toLowerCase();
 
-    const correoNormalizado =
-      correo.trim().toLowerCase();
-
-
-    const resultado =
-      await pool.query(
-        `
-        SELECT *
-        FROM usuarios
-        WHERE correo = $1
-        `,
-        [correoNormalizado]
-      );
-
-
-    if (resultado.rows.length === 0) {
-
+    // El acceso también utiliza cuentas
+    // con dominio institucional.
+    if (!CORREO_INSTITUCIONAL.test(correoLimpio)) {
       return res.status(401).json({
-        mensaje:
-          "Correo o contraseña incorrectos"
+        mensaje: "Utiliza tu correo @universidad.edu"
       });
-
     }
 
-
-    const usuario =
-      resultado.rows[0];
-
-
-    const passwordCorrecta =
-      await bcrypt.compare(
-        password,
-        usuario.password_hash
-      );
-
-
-    if (!passwordCorrecta) {
-
-      return res.status(401).json({
-        mensaje:
-          "Correo o contraseña incorrectos"
-      });
-
-    }
-
-
-    /*
-    Creamos un token JWT.
-    */
-
-    const token =
-      jwt.sign(
-        {
-          id_usuario:
-            usuario.id_usuario,
-
-          correo:
-            usuario.correo,
-
-          rol:
-            usuario.rol
-        },
-
-        process.env.JWT_SECRET,
-
-        {
-          expiresIn: "8h"
-        }
-      );
-
-
-    return res.json({
-
-      mensaje:
-        "Inicio de sesión correcto",
-
-      token,
-
-      usuario: {
-
-        id_usuario:
-          usuario.id_usuario,
-
-        nombre:
-          usuario.nombre,
-
-        correo:
-          usuario.correo,
-
-        rol:
-          usuario.rol
-
-      }
-
-    });
-
-
-  } catch (error) {
-
-    console.error(
-      "Error en login:",
-      error
+    const r = await pool.query(
+      `SELECT * FROM usuarios WHERE correo = $1`,
+      [correoLimpio]
     );
 
+    if (!r.rows.length) {
+      return res.status(401).json({
+        mensaje: "Correo o contraseña incorrectos"
+      });
+    }
 
-    return res.status(500).json({
-      mensaje:
-        "Error interno del servidor"
+    const usuario = r.rows[0];
+    const correcto = await bcrypt.compare(
+      password, usuario.password_hash
+    );
+
+    if (!correcto) {
+      return res.status(401).json({
+        mensaje: "Correo o contraseña incorrectos"
+      });
+    }
+
+    const token = jwt.sign(
+      {
+        id_usuario: usuario.id_usuario,
+        correo: usuario.correo,
+        rol: usuario.rol
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: "8h" }
+    );
+
+    res.json({
+      token,
+      usuario: {
+        id_usuario: usuario.id_usuario,
+        nombre: usuario.nombre,
+        correo: usuario.correo,
+        rol: usuario.rol
+      }
     });
 
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      mensaje: "Error de inicio de sesión"
+    });
   }
-
 });
-
-
-/*
-========================================
-HU03 - CERRAR SESIÓN
-POST /api/auth/logout
-========================================
-*/
 
 router.post("/logout", (req, res) => {
-
-  return res.json({
-    mensaje:
-      "Sesión cerrada correctamente"
+  res.json({
+    mensaje: "Cierra la sesión eliminando el token"
   });
-
 });
-
 
 module.exports = router;

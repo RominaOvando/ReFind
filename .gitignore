@@ -1,0 +1,12 @@
+﻿node_modules/
+dist/
+.env
+.env.*
+!.env.example
+uploads_privados/
+*.log
+*.zip
+*.backup
+App_backup_*
+App.respaldo.tsx
+respaldos/

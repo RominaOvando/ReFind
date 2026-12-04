@@ -1,0 +1,578 @@
+
+/* ==============================================
+   REFIND - RESPONSIVE MEJORADO
+   Pegar al FINAL de styles.css
+============================================== */
+
+/* CONTENEDORES PRINCIPALES */
+
+.rf-final-layout {
+  width: 100%;
+  min-height: 100vh;
+}
+
+.rf-final-layout .rf-main {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rf-final-space,
+.rf-final-card,
+.rf-final-subcard {
+  min-width: 0;
+}
+
+.rf-final-card {
+  overflow-wrap: anywhere;
+}
+
+/* ==============================================
+   NAVEGACIÓN DE ESCRITORIO
+============================================== */
+
+.rf-sidebar-label,
+.rf-side-label {
+  display: block;
+  padding: 26px 15px 12px;
+  color: #8192a5;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.rf-final-layout .rf-sidebar {
+  width: 250px;
+  flex: 0 0 250px;
+  padding: 24px 14px;
+  min-width: 0;
+}
+
+.rf-final-layout .rf-sidebar > button {
+  width: 100%;
+  min-height: 47px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  text-align: left;
+  white-space: normal;
+}
+
+.rf-final-layout .rf-sidebar > button span {
+  display: inline;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.rf-final-layout .rf-sidebar > button.rf-active {
+  border-left: 4px solid #ffc400;
+  padding-left: 10px;
+  background: #eaf3fa;
+  color: #00518f;
+}
+
+.rf-final-layout .rf-sidebar-bottom {
+  min-width: 0;
+}
+
+.rf-final-layout .rf-account {
+  min-width: 0;
+}
+
+.rf-final-layout .rf-account > div {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.rf-final-layout .rf-account strong,
+.rf-final-layout .rf-account small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==============================================
+   CABECERA Y CUADROS
+============================================== */
+
+.rf-final-layout .rf-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rf-final-layout .rf-topbar h1 {
+  overflow-wrap: anywhere;
+  font-size: clamp(21px, 2.5vw, 30px);
+}
+
+.rf-final-heading {
+  flex-wrap: wrap;
+}
+
+.rf-final-heading > div {
+  min-width: 0;
+}
+
+.rf-final-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.rf-final-card .rf-final-grid > div {
+  min-width: 0;
+}
+
+/* ==============================================
+   FORMULARIOS
+============================================== */
+
+.rf-final-field {
+  min-width: 0;
+}
+
+.rf-final-field input,
+.rf-final-field select,
+.rf-final-field textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.rf-final-filters {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.rf-final-filters input,
+.rf-final-filters select {
+  min-width: 150px;
+}
+
+.rf-final-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.rf-final-actions input[type="datetime-local"] {
+  width: min(100%, 300px);
+  min-width: 0;
+}
+
+/* ==============================================
+   FOTOGRAFÍAS COMPACTAS
+============================================== */
+
+.rf-photo-box {
+  width: 120px;
+  height: 108px;
+  max-width: 100%;
+}
+
+.rf-photo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.rf-request-photo {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.rf-request-photo p {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.rf-final-preview {
+  width: auto;
+  max-width: 100%;
+  max-height: 220px;
+}
+
+/* ==============================================
+   TABLETS
+   781px - 1050px
+============================================== */
+
+@media (min-width: 781px) and (max-width: 1050px) {
+
+  .rf-final-layout .rf-sidebar {
+    width: 210px;
+    flex-basis: 210px;
+    padding: 20px 10px;
+  }
+
+  .rf-final-layout .rf-sidebar > button {
+    padding: 11px 10px;
+    gap: 9px;
+  }
+
+  .rf-final-layout .rf-sidebar > button span {
+    font-size: 12px;
+  }
+
+  .rf-final-layout .rf-main {
+    padding: 24px 20px 55px;
+  }
+
+  .rf-final-grid {
+    gap: 12px;
+  }
+
+  .rf-final-card {
+    padding: 18px;
+  }
+
+  .rf-final-filters {
+    gap: 10px;
+  }
+}
+
+/* ==============================================
+   MÓVILES Y TABLETS PEQUEÑAS
+   Hasta 780px
+
+   Menú superior en lugar de barra lateral
+============================================== */
+
+@media (max-width: 780px) {
+
+  .rf-final-layout {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+
+  .rf-final-layout .rf-sidebar {
+    width: 100%;
+    flex: 0 0 auto;
+    min-height: 0;
+    height: auto;
+
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    gap: 7px;
+    padding: 12px;
+
+    border-right: 0;
+    border-bottom: 2px solid #d2e0ec;
+    background: #ffffff;
+  }
+
+  /* Logo completo arriba */
+
+  .rf-final-layout .rf-sidebar .rf-brand {
+    grid-column: 1 / -1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    padding: 4px 5px 12px;
+    margin: 0;
+
+    font-size: 22px;
+    color: #00518f;
+  }
+
+  .rf-final-layout .rf-sidebar .rf-brand-icon {
+    flex: 0 0 auto;
+  }
+
+  /* Ocultamos la etiqueta NAVEGACIÓN
+     en móvil para evitar que quede suelta */
+
+  .rf-final-layout .rf-sidebar-label,
+  .rf-final-layout .rf-side-label {
+    display: none !important;
+  }
+
+  /* Cada sección tiene un botón legible */
+
+  .rf-final-layout .rf-sidebar > button {
+    width: 100%;
+    min-width: 0;
+    min-height: 65px;
+    margin: 0;
+    padding: 9px 5px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+
+    background: #f4f7fa;
+    border: 1px solid #dce6ee;
+    border-radius: 10px;
+
+    color: #536b82;
+    font-size: 19px;
+    text-align: center;
+    line-height: 1.1;
+  }
+
+  .rf-final-layout .rf-sidebar > button span {
+    display: block !important;
+    width: 100%;
+    overflow-wrap: anywhere;
+
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .rf-final-layout .rf-sidebar > button.rf-active {
+    padding: 9px 5px;
+    border: 1px solid #00518f;
+    border-bottom: 3px solid #ffc400;
+    background: #eaf3fa;
+    color: #00518f;
+  }
+
+  /* Cerrar sesión debajo de los botones */
+
+  .rf-final-layout .rf-sidebar-bottom {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: 3px 0 0;
+    padding: 8px 0 0;
+
+    border-top: 1px solid #e2eaf1;
+  }
+
+  .rf-final-layout .rf-account {
+    display: none !important;
+  }
+
+  .rf-final-layout .rf-sidebar-bottom > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    width: 100%;
+    min-height: 38px;
+    margin: 0;
+    padding: 8px;
+
+    border-radius: 9px;
+    background: #f4f7fa;
+    color: #536b82;
+    font-size: 14px;
+  }
+
+  .rf-final-layout .rf-sidebar-bottom > button span {
+    display: inline !important;
+    font-size: 12px;
+  }
+
+  /* Contenido principal */
+
+  .rf-final-layout .rf-main {
+    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 20px 15px 45px;
+  }
+
+  .rf-final-layout .rf-topbar {
+    align-items: flex-start;
+  }
+
+  .rf-final-layout .rf-topbar h1 {
+    font-size: 23px;
+  }
+
+  .rf-final-space {
+    gap: 16px;
+  }
+
+  .rf-final-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  /* Bienvenida */
+
+  .rf-final-welcome {
+    padding: 25px 20px !important;
+  }
+
+  .rf-final-welcome h2 {
+    font-size: clamp(23px, 5vw, 30px);
+  }
+
+  .rf-final-welcome .rf-welcome-art {
+    display: none;
+  }
+
+  /* Tarjetas */
+
+  .rf-final-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .rf-final-card {
+    width: 100%;
+    padding: 18px;
+  }
+
+  .rf-final-tile {
+    min-height: 95px;
+    padding: 18px;
+  }
+
+  /* Filtros */
+
+  .rf-final-filters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .rf-final-filters input,
+  .rf-final-filters select,
+  .rf-final-filters button {
+    width: 100%;
+    min-width: 0;
+    flex: 0 0 auto;
+  }
+
+  /* Formularios */
+
+  .rf-final-form {
+    gap: 15px;
+  }
+
+  .rf-final-ai {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .rf-final-ai button {
+    width: 100%;
+  }
+
+  .rf-final-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rf-final-actions button,
+  .rf-final-actions input {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* Fotografías */
+
+  .rf-request-photo {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .rf-photo-box {
+    width: 110px;
+    height: 98px;
+  }
+
+  .rf-final-empty {
+    padding: 28px 16px;
+  }
+}
+
+/* ==============================================
+   TELÉFONOS PEQUEÑOS
+   Hasta 420px
+============================================== */
+
+@media (max-width: 420px) {
+
+  .rf-final-layout .rf-sidebar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    padding: 10px;
+  }
+
+  .rf-final-layout .rf-sidebar > button {
+    min-height: 58px;
+    font-size: 18px;
+  }
+
+  .rf-final-layout .rf-sidebar > button span {
+    font-size: 11px;
+  }
+
+  .rf-final-layout .rf-main {
+    padding: 16px 11px 35px;
+  }
+
+  .rf-final-layout .rf-topbar h1 {
+    font-size: 21px;
+  }
+
+  .rf-final-card {
+    padding: 15px;
+  }
+
+  .rf-final-welcome {
+    padding: 21px 16px !important;
+  }
+
+  .rf-final-welcome h2 {
+    font-size: 23px;
+  }
+
+  .rf-photo-box {
+    width: 96px;
+    height: 88px;
+  }
+
+  .rf-final-chip {
+    font-size: 10px;
+  }
+}
+
+/* ==============================================
+   EVITAR DESBORDAMIENTOS HORIZONTALES
+============================================== */
+
+.rf-final-layout img,
+.rf-final-layout textarea,
+.rf-final-layout select {
+  max-width: 100%;
+}
+
+.rf-final-layout .rf-final-card,
+.rf-final-layout .rf-final-subcard {
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-final-layout *,
+  .rf-final-layout *::before,
+  .rf-final-layout *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
