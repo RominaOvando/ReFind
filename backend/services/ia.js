@@ -220,7 +220,9 @@ async function compararObjetos({
     color: solicitud.color_declarado,
     tipo: solicitud.tipo_conexion_declarado,
     lugar: solicitud.lugar_perdida,
-    fecha: solicitud.fecha_perdida
+    fecha_desde: solicitud.fecha_perdida,
+    fecha_hasta:
+      solicitud.fecha_perdida_fin || solicitud.fecha_perdida
   };
 
   const imagenes = [];
@@ -257,6 +259,12 @@ ANALIZA:
 2. Marca, color y características.
 3. Detalles técnicos y señales especiales.
 4. Lugares y fechas.
+   La fecha de pérdida declarada por el estudiante
+   es un intervalo inclusivo desde fecha_desde
+   hasta fecha_hasta. Valora si la fecha del
+   objeto encontrado es compatible con ese rango.
+   No inventes fechas ni descartes coincidencias
+   únicamente por diferencias pequeñas de fechas.
 5. Fotografías, si están disponibles.
 6. Coincidencias y contradicciones.
 7. Posibles errores de escritura.

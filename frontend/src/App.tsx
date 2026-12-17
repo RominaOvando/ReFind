@@ -1,4 +1,4 @@
-﻿import {
+import {
   useEffect,
   useState,
   type ChangeEvent,
@@ -124,7 +124,8 @@ const BUSQUEDA_INICIAL = {
   color_declarado: "",
   tipo_conexion_declarado: "",
   lugar_perdida: "",
-  fecha_perdida: ""
+  fecha_perdida: "",
+  fecha_perdida_fin: ""
 };
 
 const ESTADOS: Record<string, string> = {
@@ -350,6 +351,9 @@ export default function App() {
   const [categoriaFiltro, setCategoriaFiltro] = useState("");
 
   const [citas, setCitas] =
+    useState<Record<number, string>>({});
+
+  const [reprogramaciones, setReprogramaciones] =
     useState<Record<number, string>>({});
 
   const [notas, setNotas] =
@@ -859,6 +863,27 @@ export default function App() {
 
       if (foto) f.append("imagen", foto);
 
+      const inicio = Date.parse(
+        busqueda.fecha_perdida + "T00:00:00Z"
+      );
+
+      const fin = Date.parse(
+        busqueda.fecha_perdida_fin + "T00:00:00Z"
+      );
+
+      const dias = (fin - inicio) / 86400000;
+
+      if (
+        !Number.isInteger(dias) ||
+        dias < 0 ||
+        dias > 2 ||
+        fin > Date.now()
+      ) {
+        throw new Error(
+          "Selecciona un rango válido de 1 a 3 días, sin fechas futuras."
+        );
+      }
+
       await api("/busquedas", {
         method: "POST",
         body: f
@@ -910,6 +935,47 @@ export default function App() {
 
       await ir("entrevistas");
       setMensaje("Entrevista programada");
+    } catch (e) {
+      manejarError(e);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function reprogramarCita(id: number) {
+    const valor = reprogramaciones[id];
+    const nuevaFecha = new Date(valor);
+
+    if (
+      !valor ||
+      Number.isNaN(nuevaFecha.getTime()) ||
+      nuevaFecha.getTime() <= Date.now()
+    ) {
+      setError("Selecciona una nueva fecha y hora futuras");
+      return;
+    }
+
+    limpiar();
+    setOcupado(true);
+
+    try {
+      await api(
+        `/busquedas/coincidencias/${id}/reprogramar`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            fecha: nuevaFecha.toISOString()
+          })
+        }
+      );
+
+      setReprogramaciones(v => ({
+        ...v,
+        [id]: ""
+      }));
+
+      await ir("entrevistas");
+      setMensaje("Entrevista reprogramada correctamente");
     } catch (e) {
       manejarError(e);
     } finally {
@@ -1362,12 +1428,12 @@ export default function App() {
                   className="rf-white-button"
                   onClick={
                     admin
-                      ? () => void ir("objetos")
+                      ? nuevoObjeto
                       : nuevaBusqueda
                   }
                 >
                   {admin
-                    ? "Gestionar objetos"
+                    ? "+ Registrar objeto"
                     : "Buscar mi objeto"}
                 </button>
               </div>
@@ -1384,7 +1450,7 @@ export default function App() {
                 className="rf-final-tile"
                 onClick={
                   admin
-                    ? () => void ir("objetos")
+                    ? nuevoObjeto
                     : nuevaBusqueda
                 }
               >
@@ -1897,15 +1963,39 @@ export default function App() {
                   />
                 </Campo>
 
-                <Campo nombre="Fecha de pérdida" obligatorio>
+                <Campo nombre="Fecha inicial de pérdida" obligatorio>
                   <input
                     type="date"
                     required
+                    max={new Date().toISOString().slice(0, 10)}
                     value={busqueda.fecha_perdida}
                     onChange={e =>
                       setBusqueda(v => ({
                         ...v,
                         fecha_perdida: e.target.value
+                      }))
+                    }
+                  />
+                </Campo>
+
+                <Campo nombre="Fecha final de pérdida (máximo 3 días)" obligatorio>
+                  <input
+                    type="date"
+                    required
+                    min={busqueda.fecha_perdida || undefined}
+                    max={
+                      busqueda.fecha_perdida
+                        ? new Date(
+                            Date.parse(busqueda.fecha_perdida + "T00:00:00Z")
+                            + 2 * 86400000
+                          ).toISOString().slice(0, 10)
+                        : new Date().toISOString().slice(0, 10)
+                    }
+                    value={busqueda.fecha_perdida_fin}
+                    onChange={e =>
+                      setBusqueda(v => ({
+                        ...v,
+                        fecha_perdida_fin: e.target.value
                       }))
                     }
                   />
@@ -2236,6 +2326,46 @@ export default function App() {
                       <strong>
                         {fecha(c.entrevista_fecha)}
                       </strong>
+                    </div>
+                  </div>
+
+                  <div className="rf-final-subcard">
+                    <strong>Reprogramar entrevista</strong>
+
+                    <p>
+                      Puedes modificar la fecha y hora
+                      sin cancelar la entrevista.
+                    </p>
+
+                    <div className="rf-final-grid">
+                      <Campo nombre="Nueva fecha y hora">
+                        <input
+                          type="datetime-local"
+                          value={
+                            reprogramaciones[c.id_coincidencia] || ""
+                          }
+                          onChange={e =>
+                            setReprogramaciones(v => ({
+                              ...v,
+                              [c.id_coincidencia]: e.target.value
+                            }))
+                          }
+                        />
+                      </Campo>
+
+                      <button
+                        type="button"
+                        className="rf-primary rf-inline"
+                        disabled={
+                          ocupado ||
+                          !reprogramaciones[c.id_coincidencia]
+                        }
+                        onClick={() =>
+                          void reprogramarCita(c.id_coincidencia)
+                        }
+                      >
+                        Guardar nueva fecha
+                      </button>
                     </div>
                   </div>
 

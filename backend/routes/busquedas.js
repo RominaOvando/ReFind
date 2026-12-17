@@ -64,8 +64,21 @@ function validar(b) {
       return "Revisa los campos declarados";
   }
 
-  if (!fechaValida(b.fecha_perdida))
-    return "Fecha de pérdida inválida";
+  if (
+    !fechaValida(b.fecha_perdida) ||
+    !fechaValida(b.fecha_perdida_fin)
+  ) {
+    return "Las fechas de pérdida son inválidas";
+  }
+
+  const dias = (
+    Date.parse(b.fecha_perdida_fin + "T00:00:00Z") -
+    Date.parse(b.fecha_perdida + "T00:00:00Z")
+  ) / 86400000;
+
+  if (!Number.isInteger(dias) || dias < 0 || dias > 2) {
+    return "El rango debe abarcar entre 1 y 3 días calendario";
+  }
 
   return null;
 }
@@ -223,8 +236,9 @@ router.post(
           descripcion_propiedad,
           marca_declarada,color_declarado,
           tipo_conexion_declarado,
-          lugar_perdida,fecha_perdida,imagen_estudiante
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+          lugar_perdida,fecha_perdida,
+          fecha_perdida_fin,imagen_estudiante
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
         RETURNING id_busqueda
       `, [
         req.usuario.id_usuario,
@@ -234,7 +248,7 @@ router.post(
         b.color_declarado.trim(),
         b.tipo_conexion_declarado.trim(),
         b.lugar_perdida.trim(),
-        b.fecha_perdida, imagen
+        b.fecha_perdida, b.fecha_perdida_fin, imagen
       ]);
 
       guardada = true;
@@ -507,6 +521,73 @@ router.patch(
       });
     } finally {
       client.release();
+    }
+  }
+);
+
+// =============================================
+// ADMIN: REPROGRAMAR ENTREVISTA EXISTENTE
+// =============================================
+
+router.patch(
+  "/coincidencias/:id/reprogramar",
+  soloAdmin,
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const valor = req.body?.fecha;
+
+    if (
+      !Number.isSafeInteger(id) ||
+      id <= 0 ||
+      typeof valor !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(valor)
+    ) {
+      return res.status(400).json({
+        mensaje: "Fecha de entrevista invalida"
+      });
+    }
+
+    const fecha = new Date(valor);
+
+    if (
+      Number.isNaN(fecha.getTime()) ||
+      fecha.getTime() <= Date.now()
+    ) {
+      return res.status(400).json({
+        mensaje: "Selecciona una fecha futura"
+      });
+    }
+
+    try {
+      const resultado = await pool.query(`
+        UPDATE coincidencias_busqueda AS c
+        SET entrevista_fecha=$1
+        FROM objetos AS o
+        WHERE c.id_coincidencia=$2
+          AND c.id_objeto=o.id_objeto
+          AND c.estado='entrevista'
+          AND o.estado='activo'
+        RETURNING c.id_coincidencia,c.entrevista_fecha
+      `, [fecha.toISOString(), id]);
+
+      if (!resultado.rows.length) {
+        return res.status(409).json({
+          mensaje:
+            "No existe una entrevista activa disponible para reprogramar"
+        });
+      }
+
+      return res.json({
+        mensaje: "Entrevista reprogramada correctamente",
+        entrevista: resultado.rows[0]
+      });
+
+    } catch (e) {
+      console.error(e);
+
+      return res.status(500).json({
+        mensaje: "No se pudo reprogramar la entrevista"
+      });
     }
   }
 );
